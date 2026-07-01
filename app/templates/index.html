@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Deals Finder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .loader {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #3498db;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen text-gray-800 font-sans">
+    <div class="container mx-auto px-4 py-8 max-w-4xl">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl font-extrabold text-blue-600 mb-2">Local Food Deals Finder</h1>
+            <p class="text-gray-600">Find the best food deals near you across multiple platforms.</p>
+        </header>
+
+        <main>
+            <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+                <form id="search-form" class="flex flex-col md:flex-row gap-4 items-end">
+                    <div class="w-full md:w-1/3">
+                        <label for="zip" class="block text-sm font-medium text-gray-700 mb-1">Zip Code</label>
+                        <input type="text" id="zip" name="zip" required placeholder="e.g. 90210"
+                               class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div class="w-full md:w-1/3">
+                        <label for="budget" class="block text-sm font-medium text-gray-700 mb-1">Budget ($)</label>
+                        <input type="number" id="budget" name="budget" placeholder="Max price (optional)" min="1" step="0.01"
+                               class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                    </div>
+
+                    <div class="w-full md:w-1/3">
+                        <button type="submit"
+                                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-md transition duration-200">
+                            Find Deals
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <div id="loading" class="hidden flex justify-center items-center py-10">
+                <div class="loader mr-3"></div>
+                <p class="text-gray-600 font-medium">Scraping the web for live deals...</p>
+            </div>
+
+            <div id="results-container" class="hidden">
+                <h2 class="text-2xl font-bold mb-4 border-b pb-2">Best Deals Found</h2>
+                <div id="deals-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <!-- Deal cards will be inserted here -->
+                </div>
+                <div id="no-deals" class="hidden text-center py-10 text-gray-500">
+                    <p class="text-xl">No deals found for this budget and location.</p>
+                    <p>Try increasing your budget or checking another zip code.</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.getElementById('search-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const zip = document.getElementById('zip').value.trim();
+            const budget = document.getElementById('budget').value.trim();
+
+            if (!zip) return;
+
+            const loading = document.getElementById('loading');
+            const resultsContainer = document.getElementById('results-container');
+            const dealsGrid = document.getElementById('deals-grid');
+            const noDeals = document.getElementById('no-deals');
+
+            // Reset UI
+            loading.classList.remove('hidden');
+            resultsContainer.classList.add('hidden');
+            dealsGrid.innerHTML = '';
+            noDeals.classList.add('hidden');
+
+            try {
+                let url = `/api/deals?zip=${encodeURIComponent(zip)}`;
+                if (budget) {
+                    url += `&budget=${encodeURIComponent(budget)}`;
+                }
+
+                const response = await fetch(url);
+                if (!response.ok) {
+                    throw new Error('Network response was not ok');
+                }
+
+                const data = await response.json();
+
+                if (data.deals && data.deals.length > 0) {
+                    data.deals.forEach(deal => {
+                        const card = document.createElement('div');
+                        card.className = 'bg-white rounded-lg shadow-md hover:shadow-lg transition-shadow overflow-hidden flex flex-col';
+
+                        let badgeColor = 'bg-gray-200 text-gray-800';
+                        if (deal.source.includes('Slickdeals') || deal.source.includes('reddit')) badgeColor = 'bg-purple-100 text-purple-800';
+                        else if (deal.source.includes('App Deal')) badgeColor = 'bg-green-100 text-green-800';
+                        else if (deal.source.includes('OSM')) badgeColor = 'bg-blue-100 text-blue-800';
+
+                        card.innerHTML = `
+                            <div class="p-5 flex-grow">
+                                <div class="flex justify-between items-start mb-2">
+                                    <h3 class="text-lg font-bold text-gray-900">${deal.restaurant}</h3>
+                                    <span class="px-2 py-1 text-xs font-semibold rounded-full ${badgeColor}">${deal.source}</span>
+                                </div>
+                                <p class="text-gray-600 mb-4 mt-2 font-medium">${deal.description}</p>
+                            </div>
+                            <div class="bg-gray-50 px-5 py-3 border-t flex justify-between items-center">
+                                <span class="text-xl font-bold text-gray-900">$${deal.price.toFixed(2)}</span>
+                                <button class="text-sm font-semibold text-blue-600 hover:text-blue-800">Claim Deal</button>
+                            </div>
+                        `;
+                        dealsGrid.appendChild(card);
+                    });
+                } else {
+                    noDeals.classList.remove('hidden');
+                }
+
+                resultsContainer.classList.remove('hidden');
+
+            } catch (error) {
+                console.error('Error fetching deals:', error);
+                alert('There was an error fetching deals. Please try again.');
+            } finally {
+                loading.classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>

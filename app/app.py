@@ -22,7 +22,6 @@ def get_deals():
 
     try:
         deals = asyncio.run(scrape_deals(zip_code, budget))
-        deals.sort(key=lambda x: x['price'])
         return jsonify({"deals": deals})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
